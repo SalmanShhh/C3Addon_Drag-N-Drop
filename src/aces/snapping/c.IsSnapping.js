@@ -1,10 +1,12 @@
+// Deprecated in 1.5.0.0: replaced by "Is over slot".
 export const config = {
   listName: "Is snapping",
   displayText: "{my}: Is snapping",
   description:
-    "True while the dragged object is within snap radius of a target (so a drop would snap to it).",
+    "True while the object is being dragged and would snap if dropped now.",
   isTrigger: false,
   isInvertible: true,
+  isDeprecated: true,
   params: [],
 };
 

@@ -1,7 +1,7 @@
 export const config = {
   returnType: "number",
   description:
-    "Current gap in pixels between the object and the drag point. Grows while blocked by a solid.",
+    "The distance between the object and the drag point, in pixels. Compared with the break distance.",
   highlight: false,
   isDeprecated: false,
   params: [],

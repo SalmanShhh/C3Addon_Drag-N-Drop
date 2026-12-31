@@ -1,5 +1,29 @@
 import { id, addonType } from "../../config.caw.js";
 import AddonTypeMap from "../../template/addonTypeMap.js";
+import {
+  canReach,
+  moveAroundSolids,
+  normalizeCollisions,
+} from "./collisions.js";
+import {
+  addDropper,
+  countOthersInSlot,
+  findFreeSlot,
+  findSlotInRange,
+  hasTags,
+  isInSlot,
+  locateSlot,
+  parseTags,
+  positionInSlot,
+  removeDropper,
+  slotKey,
+  slotPosition,
+} from "./dropSlots.js";
+import {
+  addPointerDragger,
+  getPointerPosition,
+  removePointerDragger,
+} from "./pointerDrag.js";
 
 // How many recent drag-point velocity samples feed the throw average.
 const MAX_HISTORY = 8;
@@ -127,17 +151,22 @@ export default function (parentClass) {
       // NOTE: order must match the properties array in config.caw.js, where
       // "Enabled" is intentionally kept last.
       const properties = this._getInitProperties() || [];
-      this._followSpeed     = Math.max(0, safeNumber(properties[0], 0));
+      this._pointerDrag     = properties[0] === 1; // ["events", "pointer"]
       this._directions      = normalizeDirections(properties[1]);
-      this._breakDistance   = Math.max(0, safeNumber(properties[2], 0));
-      this._followMode      = normalizeFollowMode(properties[3]);
-      this._springStiffness = Math.max(0, safeNumber(properties[4], 0));
-      this._springDamping   = Math.max(0, safeNumber(properties[5], 0));
-      this._gridW           = Math.max(0, safeNumber(properties[6], 32));
-      this._gridH           = Math.max(0, safeNumber(properties[7], 32));
-      this._gridOriginX     = safeNumber(properties[8], 0);
-      this._gridOriginY     = safeNumber(properties[9], 0);
-      this._enabled         = properties[10] !== false;
+      this._collisions      = normalizeCollisions(properties[2]);
+      this._breakDistance   = Math.max(0, safeNumber(properties[3], 0));
+      this._followMode      = normalizeFollowMode(properties[4]);
+      this._followSpeed     = Math.max(0, safeNumber(properties[5], 0));
+      this._springStiffness = Math.max(0, safeNumber(properties[6], 0));
+      this._springDamping   = Math.max(0, safeNumber(properties[7], 0));
+      this._gridW           = Math.max(0, safeNumber(properties[8], 32));
+      this._gridH           = Math.max(0, safeNumber(properties[9], 32));
+      this._gridOriginX     = safeNumber(properties[10], 0);
+      this._gridOriginY     = safeNumber(properties[11], 0);
+      this._snapRadius      = Math.max(0, safeNumber(properties[12], 0)); // Slot Range: for the slots, the magnet and the old snap targets
+      this._magnetStrength  = clamp(safeNumber(properties[13], 0), 0, 1); // 0 = no pull while dragging
+      this._snapMode        = "radius"; // or "overlap"; only for the old snap targets
+      this._enabled         = properties[14] !== false;
 
       // Break action is action-driven only (no panel row); defaults to drop.
       this._breakAction = "drop";
@@ -147,6 +176,8 @@ export default function (parentClass) {
       // UID of an object the drag point is glued to each tick, or -1 for a
       // free point (StartDragAtObject sets this; manual point updates clear it).
       this._followUid = -1;
+      // Pointer that is dragging this object, or null when events are in control.
+      this._pointerId = null;
       this._dragPointX = 0;
       this._dragPointY = 0;
       this._prevDragPointX = 0;
@@ -173,22 +204,27 @@ export default function (parentClass) {
       this._springVelX = 0;
       this._springVelY = 0;
 
+      // Whether a solid was in the way on the last tick.
+      this._hitSolid = false;
+
       // Why the last drag ended: "manual" or "broke_distance".
       this._dropReason = "manual";
 
-      // Snap / magnet (homing) state. Disabled until a radius is set (radius mode).
+      // Snap / magnet (homing) state. Inactive until a target is registered.
       this._snapPositions = []; // [{ x, y }]
       this._snapUids = new Set(); // registered target instance UIDs
-      this._snapRadius = 0; // 0 disables radius-mode snapping and magnetism
-      this._snapMode = "radius"; // "radius" = distance test; "overlap" = collision at the drag point
-      this._magnetStrength = 0; // 0 = snap only on drop; >0 = live pull
       this._isSnapping = false; // within snap radius of a target this tick
       this._snapTargetX = 0;
       this._snapTargetY = 0;
       this._snappedUid = -1; // UID snapped to on the last drop, or -1
+
+      // Drop slot state.
+      this._slots = new Map(); // key -> the slots this object can be dropped into
+      this._slotKey = null; // key of the slot the object was last put in, or null
     }
 
     _postCreate() {
+      addDropper(this);
       // Runs after the attached object finishes creation, before the first
       // _tick(). Seed the drag point at the object's position so expressions
       // read sensible values before any drag starts.
@@ -199,6 +235,7 @@ export default function (parentClass) {
         this._prevDragPointY = this._dragPointY;
         this._snapTargetX = this._dragPointX;
         this._snapTargetY = this._dragPointY;
+        if (this._pointerDrag) addPointerDragger(this);
       }
     }
 
@@ -265,12 +302,23 @@ export default function (parentClass) {
         }
       }
 
+      // Mouse / touch drag: follow the pointer that picked the object up.
+      if (this._pointerId !== null) {
+        const position = getPointerPosition(this, this._pointerId);
+        if (position) {
+          this._dragPointX = safeNumber(position[0], this._dragPointX);
+          this._dragPointY = safeNumber(position[1], this._dragPointY);
+        }
+      }
+
       // Per-instance dt respects any timeScale the developer set on the object.
       const dt = safeNumber(this.instance.dt, 0);
 
       // Resolve the target from the drag point and the grab offset.
-      let targetX = this._dragPointX + this._grabOffsetX;
-      let targetY = this._dragPointY + this._grabOffsetY;
+      const goalX = this._dragPointX + this._grabOffsetX;
+      const goalY = this._dragPointY + this._grabOffsetY;
+      let targetX = goalX;
+      let targetY = goalY;
 
       // Direction lock: round THIS tick's movement (from the object toward the
       // target) to the allowed direction set, so the drag travels in 4/8 lines.
@@ -288,16 +336,14 @@ export default function (parentClass) {
       // first, so the magnet below can still pull it off-grid toward a snap
       // target. This keeps snapping working the same in every follow mode.
       if (this._followMode === "grid") {
-        targetX = snapToGrid(targetX, this._gridW, this._gridOriginX);
-        targetY = snapToGrid(targetY, this._gridH, this._gridOriginY);
+        [targetX, targetY] = this._toCell(targetX, targetY);
       }
 
-      // Magnet / homing: bias the target toward the nearest in-range snap point.
-      // Always distance-based regardless of snap mode, and applied for every
-      // follow mode (including grid, after the quantization above).
-      if (this._snapRadius > 0 && this._magnetStrength > 0 && this._hasSnapTargets()) {
-        const near = this._findNearestSnap(targetX, targetY);
-        if (near && near.dist <= this._snapRadius) {
+      // Magnet: bias the target toward the nearest slot in range. Applied for
+      // every follow mode (including grid, after the quantization above).
+      if (this._snapRadius > 0 && this._magnetStrength > 0) {
+        const near = this._findMagnetTarget(targetX, targetY);
+        if (near) {
           const proximity = clamp(1 - near.dist / this._snapRadius, 0, 1);
           const factor = clamp(this._magnetStrength * proximity, 0, 1);
           targetX += (near.x - targetX) * factor;
@@ -305,48 +351,77 @@ export default function (parentClass) {
         }
       }
 
-      // Mode-dispatched movement: each mode is self-contained and predictable.
+      // Mode-dispatched movement: each mode decides where the object goes this
+      // tick. "instant" and "grid" go straight to the target (grid was already
+      // quantized above).
+      const fromX = this.instance.x;
+      const fromY = this.instance.y;
+      let nextX = targetX;
+      let nextY = targetY;
       switch (this._followMode) {
         case "spring": {
+          nextX = fromX;
+          nextY = fromY;
           if (dt > 0) {
             // Semi-implicit Euler: update velocity first, then position.
             // Hooke's law restoring force minus viscous damping.
-            const ax = this._springStiffness * (targetX - this.instance.x) - this._springDamping * this._springVelX;
-            const ay = this._springStiffness * (targetY - this.instance.y) - this._springDamping * this._springVelY;
+            const ax = this._springStiffness * (targetX - fromX) - this._springDamping * this._springVelX;
+            const ay = this._springStiffness * (targetY - fromY) - this._springDamping * this._springVelY;
             this._springVelX += ax * dt;
             this._springVelY += ay * dt;
-            this.instance.x += this._springVelX * dt;
-            this.instance.y += this._springVelY * dt;
+            nextX += this._springVelX * dt;
+            nextY += this._springVelY * dt;
           }
           break;
         }
         case "speed": {
           if (this._followSpeed > 0 && dt > 0) {
-            const dx = targetX - this.instance.x;
-            const dy = targetY - this.instance.y;
+            const dx = targetX - fromX;
+            const dy = targetY - fromY;
             const dist = Math.hypot(dx, dy);
             const maxStep = this._followSpeed * dt;
             if (dist > maxStep && dist > 1e-6) {
               const ratio = maxStep / dist;
-              this.instance.x += dx * ratio;
-              this.instance.y += dy * ratio;
-            } else {
-              this.instance.x = targetX;
-              this.instance.y = targetY;
+              nextX = fromX + dx * ratio;
+              nextY = fromY + dy * ratio;
             }
-          } else {
-            this.instance.x = targetX;
-            this.instance.y = targetY;
           }
           break;
         }
-        // "instant" and "grid" both place the object directly on the resolved
-        // target (grid was already quantized above). SDK v2 position setters
-        // invalidate the bounding box automatically.
-        default:
-          this.instance.x = targetX;
-          this.instance.y = targetY;
-          break;
+      }
+
+      const hadHitSolid = this._hitSolid;
+      this._hitSolid = false;
+      if (this._collisions === "none") {
+        // SDK v2 position setters invalidate the bounding box automatically.
+        this.instance.x = nextX;
+        this.instance.y = nextY;
+      } else {
+        this._hitSolid = moveAroundSolids(this.instance, nextX, nextY, {
+          mode: this._collisions,
+          directions: this._directions,
+          aimX: this._followMode === "speed" ? targetX : nextX,
+          aimY: this._followMode === "speed" ? targetY : nextY,
+          goalX,
+          goalY,
+          toCell: this._followMode === "grid" ? (x, y) => this._toCell(x, y) : null,
+        });
+      }
+
+      // What a solid left of this tick's speed. Being pushed out can move the
+      // object further than it was going, which must not speed it up.
+      let blockedVelX = 0;
+      let blockedVelY = 0;
+      if (this._hitSolid && dt > 0) {
+        const movedX = this.instance.x - fromX;
+        const movedY = this.instance.y - fromY;
+        const moved = Math.hypot(movedX, movedY);
+        const wanted = Math.hypot(nextX - fromX, nextY - fromY);
+        const scale = moved > wanted ? wanted / moved : 1;
+        blockedVelX = (movedX * scale) / dt;
+        blockedVelY = (movedY * scale) / dt;
+        this._springVelX = blockedVelX;
+        this._springVelY = blockedVelY;
       }
 
       // Gap between the object and the drag point; grows when the object cannot
@@ -359,10 +434,13 @@ export default function (parentClass) {
       // Live snap state for the Is Snapping condition and SnapTarget expressions.
       this._updateSnapState();
 
-      // Sample velocity for throw: spring mode uses the object's own velocity
-      // (physically correct); other modes use the drag-point delta (hand speed).
+      // Sample velocity for throw: spring mode and an object held back by a
+      // solid use the object's own velocity (physically correct); otherwise the
+      // drag-point delta (hand speed).
       if (dt > 0) {
-        if (this._followMode === "spring") {
+        if (this._hitSolid) {
+          this._recordVelocity(blockedVelX, blockedVelY);
+        } else if (this._followMode === "spring") {
           this._recordVelocity(this._springVelX, this._springVelY);
         } else {
           this._recordVelocity(
@@ -374,14 +452,26 @@ export default function (parentClass) {
       this._prevDragPointX = this._dragPointX;
       this._prevDragPointY = this._dragPointY;
 
+      if (this._hitSolid && !hadHitSolid) {
+        this._trigger("OnHitSolid");
+      }
+
       // Tear-free model: once the gap outgrows the break distance, end the drag.
       if (this._breakDistance > 0 && this._distanceFromPoint > this._breakDistance) {
         this._endDrag(this._breakAction !== "cancel", "broke_distance");
       }
     }
 
+    _toCell(x, y) {
+      return [
+        snapToGrid(x, this._gridW, this._gridOriginX),
+        snapToGrid(y, this._gridH, this._gridOriginY),
+      ];
+    }
+
     // -----------------------------------------------------------------------
-    // Snap / homing / magnet
+    // Snap targets. Drop slots replaced them, but projects made with version
+    // 1.4 or older still use their actions, which are deprecated.
     // -----------------------------------------------------------------------
 
     _getInstanceByUid(uid) {
@@ -428,7 +518,8 @@ export default function (parentClass) {
     // Nearest target that is currently a valid snap, honouring the snap mode:
     // "radius" tests the object's distance to the target; "overlap" tests a
     // collision at the drag position (the drag point inside a target object, or
-    // the dragged object overlapping it). Returns { x, y, uid, dist } or null.
+    // the dragged object overlapping it). With collisions on, a target behind or
+    // inside a solid does not count. Returns { x, y, uid, dist } or null.
     _findActiveSnap() {
       if (!this.instance || !this._hasSnapTargets()) {
         return null;
@@ -443,7 +534,7 @@ export default function (parentClass) {
       const refY = overlap ? this._dragPointY : this.instance.y;
       let best = null;
       const consider = (tx, ty, uid, active) => {
-        if (!active) return;
+        if (!active || !canReach(this.instance, tx, ty, this._collisions)) return;
         const dist = Math.hypot(refX - tx, refY - ty);
         if (!best || dist < best.dist) {
           best = { x: tx, y: ty, uid, dist };
@@ -512,6 +603,97 @@ export default function (parentClass) {
     }
 
     // -----------------------------------------------------------------------
+    // Drop slots
+    // -----------------------------------------------------------------------
+
+    _locateSlot(slot) {
+      return locateSlot(slot, this.instance, (uid) => this._getInstanceByUid(uid));
+    }
+
+    _locateEnabledSlots() {
+      return [...this._slots.values()]
+        .filter((slot) => slot.enabled)
+        .map((slot) => this._locateSlot(slot))
+        .filter(Boolean);
+    }
+
+    _findFreeSlot(pointer, range) {
+      return findFreeSlot(this.instance, this._locateEnabledSlots(), pointer, range);
+    }
+
+    // What the magnet pulls an object at (x, y) toward: the nearest free slot or
+    // old snap target in range, as { x, y, dist }, or null.
+    _findMagnetTarget(x, y) {
+      const range = this._snapRadius;
+      const slot = findSlotInRange(this.instance, this._locateEnabledSlots(), x, y, range);
+      const snap = this._findNearestSnap(x, y);
+      if (!snap || snap.dist > range) return slot;
+      return slot && slot.dist <= snap.dist ? slot : snap;
+    }
+
+    // The slot a drop would put the object in now, or null.
+    _findDropSlot(usePointer) {
+      const pointer = usePointer ? [this._dragPointX, this._dragPointY] : null;
+      const slot = this._findFreeSlot(pointer, this._snapRadius);
+      if (!slot) return null;
+      const [x, y] = positionInSlot(this.instance, slot);
+      return canReach(this.instance, x, y, this._collisions) ? slot : null;
+    }
+
+    // The slot the object is in, or null. It leaves when a drag picks it up or
+    // when events move it away.
+    _restingSlot() {
+      if (this._slotKey === null || this._dragging || !this.instance) return null;
+      const stored = this._slots.get(this._slotKey);
+      const slot = stored && this._locateSlot(stored);
+      if (slot && isInSlot(this.instance, slot)) return slot;
+      this._slotKey = null;
+      return null;
+    }
+
+    // An object that already lies on a free slot counts as being in it. Being in
+    // range is not enough, because it is not moved into the slot.
+    _settleInSlot() {
+      if (this._dragging || this._restingSlot()) return;
+      this._slotKey = this._findFreeSlot(null, 1)?.key ?? null;
+    }
+
+    // The slot the object is in or, while dragging, would go into.
+    _currentSlot() {
+      return this._dragging ? this._findDropSlot(true) : this._restingSlot();
+    }
+
+    _getSlotUid() {
+      return this._currentSlot()?.uid ?? -1;
+    }
+
+    _getSlotTags() {
+      return this._currentSlot()?.tags.join(" ") ?? "";
+    }
+
+    // How many objects are in that slot, with this one if it is in it.
+    _getSlotCount() {
+      const slot = this._currentSlot();
+      if (!slot) return 0;
+      return countOthersInSlot(slot, this.instance) + (this._dragging ? 0 : 1);
+    }
+
+    _isOverSlotWithTags(tags) {
+      const slot = this._dragging ? this._findDropSlot(true) : null;
+      return slot !== null && hasTags(slot, tags);
+    }
+
+    _isInSlotWithTags(tags) {
+      const slot = this._restingSlot();
+      return slot !== null && hasTags(slot, tags);
+    }
+
+    _getSlotPosition() {
+      const slot = this._currentSlot();
+      return slot ? slotPosition(slot, this.instance.layer) : [0, 0];
+    }
+
+    // -----------------------------------------------------------------------
     // Throw measurement
     // -----------------------------------------------------------------------
 
@@ -568,6 +750,7 @@ export default function (parentClass) {
       this._dragging = true;
       // A plain point-based start is not glued to any object.
       this._followUid = -1;
+      this._pointerId = null;
       this._dropReason = "manual";
       this._distanceFromPoint = 0;
       this._hasThrowOverride = false;
@@ -576,6 +759,7 @@ export default function (parentClass) {
       this._throwSpeed = 0;
       this._springVelX = 0;
       this._springVelY = 0;
+      this._hitSolid = false;
       this._isSnapping = false;
       this._snappedUid = -1;
       this._resetThrowSampling();
@@ -600,6 +784,32 @@ export default function (parentClass) {
       }
     }
 
+    // Mouse / touch dragging (see pointerDrag.js). An object that is already
+    // being dragged still counts as a hit, so a second finger on it does not
+    // pick up whatever is underneath.
+    _canPointerGrab() {
+      const { instance } = this;
+      return (
+        this._enabled &&
+        instance.isVisible &&
+        instance.layer.isSelfAndParentsVisible &&
+        instance.layer.isSelfAndParentsInteractive
+      );
+    }
+
+    _startPointerDrag(pointerId) {
+      if (this._dragging) {
+        return;
+      }
+      const [x, y] = getPointerPosition(this, pointerId);
+      this._startDrag(x, y, "keep_offset");
+      // _startDrag clears _pointerId; an On drag start event may also have
+      // dropped the object again already.
+      if (this._dragging) {
+        this._pointerId = pointerId;
+      }
+    }
+
     _drop(how) {
       if (!this._dragging) {
         return;
@@ -617,8 +827,19 @@ export default function (parentClass) {
       this._snappedUid = -1;
       let didSnap = false;
 
+      // A release over a free drop slot goes in, ahead of any snap target. When
+      // the object broke away, the pointer is no longer holding it.
+      const slot =
+        applyThrow && this.instance ? this._findDropSlot(reason === "manual") : null;
+      if (slot) {
+        [this.instance.x, this.instance.y] = positionInSlot(this.instance, slot);
+      }
+      if (applyThrow) {
+        this._slotKey = slot ? slot.key : null;
+      }
+
       // A release on an active snap target (radius or overlap) locks onto it.
-      if (applyThrow && this.instance) {
+      if (applyThrow && !slot && this.instance) {
         const near = this._findActiveSnap();
         if (near) {
           this.instance.x = near.x;
@@ -629,7 +850,7 @@ export default function (parentClass) {
       }
 
       // Snapping suppresses the throw so a placed object does not fling off.
-      if (applyThrow && !didSnap) {
+      if (applyThrow && !slot && !didSnap) {
         if (this._hasThrowOverride) {
           this._throwVelX = this._overrideThrowVelX;
           this._throwVelY = this._overrideThrowVelY;
@@ -646,6 +867,7 @@ export default function (parentClass) {
 
       this._dragging = false;
       this._followUid = -1;
+      this._pointerId = null;
       this._hasThrowOverride = false;
       this._isSnapping = false;
       this._resetThrowSampling();
@@ -654,28 +876,32 @@ export default function (parentClass) {
       if (didSnap) {
         this._trigger("OnSnapped");
       }
+      if (slot) {
+        this._trigger("OnDroppedInSlot");
+      }
     }
 
     // -----------------------------------------------------------------------
     // Action setters
     // -----------------------------------------------------------------------
 
-    // Resolve an object param to a single world instance: the picked instance,
-    // or the first of an object type. Returns null when nothing usable is found.
-    _resolveInstance(object) {
+    // Instances meant by an object param. In events that is the picked instances
+    // of the object type; from script it can also be a single instance.
+    _instancesOf(object) {
       if (!object) {
-        return null;
+        return [];
       }
-      // Mirror _addSnapObject: the param is usually a single picked instance,
-      // but tolerate an object type by taking its first instance.
       if (typeof object.uid === "number") {
-        return object;
+        return [object];
       }
-      if (typeof object.getAllInstances === "function") {
-        const all = object.getAllInstances();
-        return all && all.length ? all[0] : null;
+      if (typeof object.getPickedInstances === "function") {
+        return object.getPickedInstances();
       }
-      return null;
+      return [];
+    }
+
+    _resolveInstance(object) {
+      return this._instancesOf(object)[0] || null;
     }
 
     _setDragPoint(x, y) {
@@ -725,6 +951,10 @@ export default function (parentClass) {
       this._directions = normalizeDirections(directions);
     }
 
+    _setCollisions(mode) {
+      this._collisions = normalizeCollisions(mode);
+    }
+
     _setBreakDistance(distance, action) {
       this._breakDistance = Math.max(0, safeNumber(distance, 0));
       this._breakAction = normalizeEndAction(action) === "cancel" ? "cancel" : "drop";
@@ -742,6 +972,7 @@ export default function (parentClass) {
         // Disabling cancels any in-progress drag silently (no event per spec).
         this._dragging = false;
         this._followUid = -1;
+        this._pointerId = null;
         this._hasThrowOverride = false;
         this._isSnapping = false;
         this._resetThrowSampling();
@@ -754,18 +985,8 @@ export default function (parentClass) {
     }
 
     _addSnapObject(object) {
-      if (!object) {
-        return;
-      }
-      // The param is usually a single picked instance; tolerate an object type.
-      if (typeof object.uid === "number") {
-        this._snapUids.add(object.uid);
-      } else if (typeof object.getAllInstances === "function") {
-        for (const inst of object.getAllInstances()) {
-          if (inst && typeof inst.uid === "number") {
-            this._snapUids.add(inst.uid);
-          }
-        }
+      for (const inst of this._instancesOf(object)) {
+        this._snapUids.add(inst.uid);
       }
     }
 
@@ -773,6 +994,47 @@ export default function (parentClass) {
       this._snapPositions = [];
       this._snapUids.clear();
       this._isSnapping = false;
+    }
+
+    _addDropSlot(object, imagePoint, maxObjects, tags) {
+      const isWholeObject = imagePoint === undefined || imagePoint === "";
+      const places = this._instancesOf(object).map((inst) =>
+        isWholeObject ? { uid: inst.uid } : { uid: inst.uid, imagePoint }
+      );
+      this._addSlots(places, maxObjects, tags);
+    }
+
+    _addDropSlotAtPosition(x, y, maxObjects, tags) {
+      this._addSlots([{ x: safeNumber(x, 0), y: safeNumber(y, 0) }], maxObjects, tags);
+    }
+
+    _addSlots(places, maxObjects, tags) {
+      const max = Math.max(0, Math.floor(safeNumber(maxObjects, 1)));
+      const newTags = parseTags(tags);
+      for (const place of places) {
+        const key = slotKey(place);
+        const existing = this._slots.get(key);
+        if (!existing) {
+          this._slots.set(key, { ...place, tags: newTags, enabled: true, max });
+        } else {
+          existing.max = max;
+          if (newTags.length > 0) existing.tags = newTags;
+        }
+      }
+      this._settleInSlot();
+    }
+
+    _setDropSlotsEnabled(tags, enabled) {
+      for (const slot of this._slots.values()) {
+        if (hasTags(slot, tags)) slot.enabled = Boolean(enabled);
+      }
+      this._settleInSlot();
+    }
+
+    _removeDropSlots(tags) {
+      for (const [key, slot] of this._slots) {
+        if (hasTags(slot, tags)) this._slots.delete(key);
+      }
     }
 
     _setSnapRadius(radius) {
@@ -800,11 +1062,13 @@ export default function (parentClass) {
           title: "$" + this.behaviorType.name,
           properties: [
             { name: "$enabled", value: this._enabled, onedit: (v) => { this._enabled = !!v; } },
+            { name: "$dragWith", value: this._pointerDrag ? "pointer" : "events" },
             { name: "$dragging", value: this._dragging },
             { name: "$dragPointX", value: this._dragPointX, onedit: (v) => { this._dragPointX = safeNumber(v, this._dragPointX); } },
             { name: "$dragPointY", value: this._dragPointY, onedit: (v) => { this._dragPointY = safeNumber(v, this._dragPointY); } },
             { name: "$distanceFromPoint", value: this._distanceFromPoint },
             { name: "$directions", value: this._directions },
+            { name: "$collisions", value: this._collisions },
             { name: "$followSpeed", value: this._followSpeed, onedit: (v) => { this._followSpeed = Math.max(0, safeNumber(v, this._followSpeed)); } },
             { name: "$followMode", value: this._followMode, onedit: (v) => { this._setFollowMode(v); } },
             { name: "$springStiffness", value: this._springStiffness, onedit: (v) => { this._springStiffness = Math.max(0, safeNumber(v, 0)); } },
@@ -816,10 +1080,12 @@ export default function (parentClass) {
             { name: "$gridOriginX", value: this._gridOriginX, onedit: (v) => { this._gridOriginX = safeNumber(v, this._gridOriginX); } },
             { name: "$gridOriginY", value: this._gridOriginY, onedit: (v) => { this._gridOriginY = safeNumber(v, this._gridOriginY); } },
             { name: "$breakDistance", value: this._breakDistance, onedit: (v) => { this._breakDistance = Math.max(0, safeNumber(v, this._breakDistance)); } },
-            { name: "$snapRadius", value: this._snapRadius, onedit: (v) => { this._snapRadius = Math.max(0, safeNumber(v, this._snapRadius)); } },
+            { name: "$slotRange", value: this._snapRadius, onedit: (v) => { this._snapRadius = Math.max(0, safeNumber(v, this._snapRadius)); } },
             { name: "$snapMode", value: this._snapMode },
             { name: "$magnetStrength", value: this._magnetStrength, onedit: (v) => { this._magnetStrength = clamp(safeNumber(v, this._magnetStrength), 0, 1); } },
             { name: "$isSnapping", value: this._isSnapping },
+            { name: "$slotUID", value: this._getSlotUid() },
+            { name: "$slotTags", value: this._getSlotTags() },
             { name: "$throwVelocityX", value: this._throwVelX },
             { name: "$throwVelocityY", value: this._throwVelY },
           ],
@@ -835,6 +1101,9 @@ export default function (parentClass) {
       // End any drag without firing events as the instance is destroyed.
       this._dragging = false;
       this._followUid = -1;
+      this._pointerId = null;
+      removePointerDragger(this);
+      removeDropper(this);
       super._release();
     }
 
@@ -844,6 +1113,7 @@ export default function (parentClass) {
         enabled: this._enabled,
         followSpeed: this._followSpeed,
         directions: this._directions,
+        collisions: this._collisions,
         breakDistance: this._breakDistance,
         breakAction: this._breakAction,
         followMode: this._followMode,
@@ -858,6 +1128,8 @@ export default function (parentClass) {
         magnetStrength: this._magnetStrength,
         snapPositions: this._snapPositions,
         snapUids: Array.from(this._snapUids),
+        slots: Array.from(this._slots.values()),
+        slotKey: this._slotKey,
       };
     }
 
@@ -865,6 +1137,8 @@ export default function (parentClass) {
       this._enabled = o?.enabled !== false;
       this._followSpeed = Math.max(0, safeNumber(o?.followSpeed, this._followSpeed));
       this._directions = normalizeDirections(o?.directions);
+      // Saves from before collisions existed keep the panel setting.
+      this._collisions = normalizeCollisions(o?.collisions ?? this._collisions);
       this._breakDistance = Math.max(0, safeNumber(o?.breakDistance, this._breakDistance));
       this._breakAction = o?.breakAction === "cancel" ? "cancel" : "drop";
       // Fall back to the panel-configured mode when an older save lacks the field.
@@ -882,9 +1156,12 @@ export default function (parentClass) {
         ? o.snapPositions.map((p) => ({ x: safeNumber(p?.x, 0), y: safeNumber(p?.y, 0) }))
         : [];
       this._snapUids = new Set(Array.isArray(o?.snapUids) ? o.snapUids : []);
+      this._slots = new Map((o?.slots ?? []).map((slot) => [slotKey(slot), slot]));
+      this._slotKey = o?.slotKey ?? null;
       // A save made mid-drag loads as not dragging.
       this._dragging = false;
       this._followUid = -1;
+      this._pointerId = null;
       this._hasThrowOverride = false;
       this._isSnapping = false;
       this._snappedUid = -1;

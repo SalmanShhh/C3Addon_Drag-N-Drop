@@ -1,8 +1,8 @@
 export const config = {
   listName: "Start drag",
-  displayText: "{my}: Start drag at ({0}, {1}) using {2}",
+  displayText: "{my}: Start drag at ({0}, {1}) ({2})",
   description:
-    "Begins dragging this object toward a drag point. Ignored if already dragging.",
+    "Start dragging the object. It follows the drag point until you use Drop. Ignored if it is already being dragged.",
   isAsync: false,
   highlight: false,
   isDeprecated: false,
@@ -10,21 +10,21 @@ export const config = {
     {
       id: "dragPointX",
       name: "Drag point X",
-      desc: "World-space X of the point the object will follow.",
+      desc: "X position to follow, in layout co-ordinates. For example Mouse.X or Touch.X.",
       type: "number",
       initialValue: "0",
     },
     {
       id: "dragPointY",
       name: "Drag point Y",
-      desc: "World-space Y of the point the object will follow.",
+      desc: "Y position to follow, in layout co-ordinates. For example Mouse.Y or Touch.Y.",
       type: "number",
       initialValue: "0",
     },
     {
       id: "grabMode",
       name: "Grab mode",
-      desc: "Keep the object's offset from the drag point, or centre it on the point.",
+      desc: "Keep offset holds the object where it was grabbed. Center on point moves its origin onto the drag point.",
       type: "combo",
       initialValue: "keep_offset",
       items: [{ keep_offset: "Keep offset" }, { center_on_point: "Center on point" }],

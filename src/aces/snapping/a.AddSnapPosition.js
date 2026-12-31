@@ -1,23 +1,24 @@
+// Deprecated in 1.5.0.0: replaced by "Add drop slot at position".
 export const config = {
   listName: "Add snap position",
   displayText: "{my}: Add snap position ({0}, {1})",
   description:
-    "Registers a world-space position as a snap and magnet target. Needs a snap radius to take effect.",
+    "Add a position to snap to. Also set a snap radius, or use the Overlap snap mode, to turn snapping on.",
   isAsync: false,
   highlight: false,
-  isDeprecated: false,
+  isDeprecated: true,
   params: [
     {
       id: "x",
       name: "X",
-      desc: "World-space X of the snap target.",
+      desc: "X position to snap to, in layout co-ordinates.",
       type: "number",
       initialValue: "0",
     },
     {
       id: "y",
       name: "Y",
-      desc: "World-space Y of the snap target.",
+      desc: "Y position to snap to, in layout co-ordinates.",
       type: "number",
       initialValue: "0",
     },

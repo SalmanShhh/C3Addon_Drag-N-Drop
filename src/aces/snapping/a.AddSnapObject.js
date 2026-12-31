@@ -1,16 +1,17 @@
+// Deprecated in 1.5.0.0: replaced by "Add drop slot".
 export const config = {
   listName: "Add snap object",
   displayText: "{my}: Add snap object {0}",
   description:
-    "Registers an object as a snap and magnet target by its position. Use a For each loop to add many. Needs a snap radius to take effect.",
+    "Add an object to snap to. All picked instances are added. Also set a snap radius, or use the Overlap snap mode, to turn snapping on.",
   isAsync: false,
   highlight: false,
-  isDeprecated: false,
+  isDeprecated: true,
   params: [
     {
       id: "object",
       name: "Object",
-      desc: "The object instance whose position becomes a snap target.",
+      desc: "The object to snap to, such as a slot or tile Sprite.",
       type: "object",
     },
   ],

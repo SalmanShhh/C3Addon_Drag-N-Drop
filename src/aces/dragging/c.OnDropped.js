@@ -1,8 +1,8 @@
 export const config = {
-  listName: "On dropped",
-  displayText: "{my}: On dropped",
+  listName: "On drop",
+  displayText: "{my}: On drop",
   description:
-    "Triggered when a drag ends via Drop (release) or a break-distance drop. The throw is available.",
+    "Triggered when the object is dropped normally. Use the Throw expressions here to throw the object.",
   isTrigger: true,
   isInvertible: false,
   params: [],

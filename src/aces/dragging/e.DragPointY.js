@@ -1,6 +1,7 @@
 export const config = {
   returnType: "number",
-  description: "Current world-space Y of the drag point.",
+  description:
+    "The Y position the dragged object is following, in layout co-ordinates.",
   highlight: false,
   isDeprecated: false,
   params: [],

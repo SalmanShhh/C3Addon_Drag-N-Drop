@@ -1,3 +1,5 @@
+// Deprecated in 1.5.0.0: replaced by "Set follow mode to grid".
+// Hidden from the Add action dialog, but kept because live projects use it.
 export const config = {
   listName: "Set grid",
   displayText: "{my}: Set grid to {0} x {1} (origin {2}, {3})",
@@ -5,7 +7,7 @@ export const config = {
     "Sets the tile grid used by the Grid follow mode: cell width and height plus an origin offset. While Follow Mode is Grid, the object snaps to the nearest cell. A width or height of 0 leaves that axis unsnapped.",
   isAsync: false,
   highlight: false,
-  isDeprecated: false,
+  isDeprecated: true,
   params: [
     {
       id: "cellWidth",

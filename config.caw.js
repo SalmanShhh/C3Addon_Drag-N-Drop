@@ -14,7 +14,7 @@ export const minConstructVersion = undefined;
 export const author = "SalmanShh";
 export const website = "https://www.construct.net";
 export const documentation = "https://www.construct.net";
-export const description = "Event-driven drag & drop: you decide when a drag starts and stops, and the object follows a drag point you update each tick. A drop-in replacement for Construct 3's built-in Drag & Drop, driven through Start Drag / Drop / Set Drag Point actions so a controller, touch gesture, AI routine, or virtual cursor can all drive it. Optional solid push-out, axis lock, break distance, and automatic throw-velocity measurement.";
+export const description = "Drag objects with the mouse, touch, or anything else: a gamepad, a virtual cursor, or another object. Turn on Drag With: Mouse or Touch for instant dragging with no events, or use Start drag, Set drag point and Drop to control everything yourself. Includes smooth, spring and grid movement, collisions with solids, drop slots with a magnet, direction limits, break distance and throwing.";
 export const category = ADDON_CATEGORY.GENERAL;
 
 export const hasDomside = false;
@@ -39,9 +39,10 @@ export const files = {
 
 // categories that are not filled will use the folder name
 export const aceCategories = {
-  dragging: "Dragging & Throw",
-  movement: "Movement & Collision",
-  snapping: "Snapping & Magnet",
+  dragging: "Dragging & throwing",
+  movement: "Movement",
+  snapping: "Snapping",
+  slots: "Drop slots",
 };
 
 export const info = {
@@ -89,16 +90,21 @@ export const properties = [
   // "Enabled" is intentionally kept LAST in this panel (project convention).
   // New properties go ABOVE Enabled; Construct matches saved values by id, so
   // this does not break existing projects.
+  // Must default to "events": existing projects take the default for a new
+  // property, and they already start and stop their drags with events.
   {
-    type: PROPERTY_TYPE.FLOAT,
-    id: "followSpeed",
+    type: PROPERTY_TYPE.COMBO,
+    id: "dragWith",
     options: {
-      initialValue: 0,
-      minValue: 0,
+      initialValue: "events",
       interpolatable: false,
+      items: [
+        { events: "Events" },
+        { pointer: "Mouse or Touch" },
+      ],
     },
-    name: "Follow Speed",
-    desc: "Max speed in pixels per second the object catches up to the drag point. 0 = instant snap.",
+    name: "Drag With",
+    desc: "Events: start and stop drags with actions. Mouse or Touch: the object can be dragged straight away, with no events needed.",
   },
   {
     type: PROPERTY_TYPE.COMBO,
@@ -115,7 +121,25 @@ export const properties = [
       ],
     },
     name: "Directions",
-    desc: "Constrains drag movement, 8Direction style: free, single-axis, or snapped to 4 / 8 directions.",
+    desc: "The directions the object can be dragged in.",
+  },
+  // Must default to "none": existing projects take the default, and some of them
+  // already handle walls with another behavior.
+  {
+    type: PROPERTY_TYPE.COMBO,
+    id: "collisions",
+    options: {
+      initialValue: "none",
+      interpolatable: false,
+      items: [
+        { none: "None" },
+        { slide: "Slide along solids" },
+        { stop: "Stop at solids" },
+        { push_out: "Push out of solids" },
+      ],
+    },
+    name: "Collisions",
+    desc: "What happens when the object is dragged into an object with the Solid behavior. None: it passes through. Slide: it slides along. Stop: it stops until dragged away. Push out: it can be dragged across, and is moved to the nearest clear spot.",
   },
   {
     type: PROPERTY_TYPE.FLOAT,
@@ -126,7 +150,7 @@ export const properties = [
       interpolatable: false,
     },
     name: "Break Distance",
-    desc: "Gap to the drag point that auto-ends the drag. 0 disables it.",
+    desc: "Drop the object automatically if it falls this far behind the drag point, in pixels. 0 turns this off.",
   },
   {
     type: PROPERTY_TYPE.COMBO,
@@ -142,7 +166,18 @@ export const properties = [
       ],
     },
     name: "Follow Mode",
-    desc: "How the object moves toward the drag point: Instant (snap), Constant Speed (uses Follow Speed), or Spring Physics (uses Spring Stiffness and Damping).",
+    desc: "How the object moves while dragged. Each mode uses the properties with the matching name below.",
+  },
+  {
+    type: PROPERTY_TYPE.FLOAT,
+    id: "followSpeed",
+    options: {
+      initialValue: 0,
+      minValue: 0,
+      interpolatable: false,
+    },
+    name: "Follow Speed",
+    desc: "For Constant Speed mode: how fast the object follows, in pixels per second. 0 follows instantly.",
   },
   {
     type: PROPERTY_TYPE.FLOAT,
@@ -153,7 +188,7 @@ export const properties = [
       interpolatable: false,
     },
     name: "Spring Stiffness",
-    desc: "Spring acceleration coefficient (pixels/s^2 per pixel). 300 is a responsive, lively default. Only active when Follow Mode is Spring Physics.",
+    desc: "For Spring Physics mode: how strongly the spring pulls. Higher is faster and snappier. Try 100 to 600.",
   },
   {
     type: PROPERTY_TYPE.FLOAT,
@@ -164,7 +199,7 @@ export const properties = [
       interpolatable: false,
     },
     name: "Spring Damping",
-    desc: "Velocity bleed-off per second that settles the bounce. 20 gives a gentle overshoot; ~2 * sqrt(stiffness) is critical damping (no overshoot). Only active when Follow Mode is Spring Physics.",
+    desc: "For Spring Physics mode: how quickly the bounce settles. Lower is bouncier. Try 5 to 40.",
   },
   {
     type: PROPERTY_TYPE.FLOAT,
@@ -175,7 +210,7 @@ export const properties = [
       interpolatable: false,
     },
     name: "Grid Cell Width",
-    desc: "Tile width in pixels for the Grid follow mode. 0 leaves the X axis unsnapped. Override at runtime with Set grid.",
+    desc: "For Grid mode: width of each cell, in pixels. 0 moves freely left and right.",
   },
   {
     type: PROPERTY_TYPE.FLOAT,
@@ -186,7 +221,7 @@ export const properties = [
       interpolatable: false,
     },
     name: "Grid Cell Height",
-    desc: "Tile height in pixels for the Grid follow mode. 0 leaves the Y axis unsnapped. Override at runtime with Set grid.",
+    desc: "For Grid mode: height of each cell, in pixels. 0 moves freely up and down.",
   },
   {
     type: PROPERTY_TYPE.FLOAT,
@@ -196,7 +231,7 @@ export const properties = [
       interpolatable: false,
     },
     name: "Grid Origin X",
-    desc: "X offset of the grid origin in pixels. Shifts where cell boundaries fall.",
+    desc: "For Grid mode: X position the grid starts from.",
   },
   {
     type: PROPERTY_TYPE.FLOAT,
@@ -206,7 +241,30 @@ export const properties = [
       interpolatable: false,
     },
     name: "Grid Origin Y",
-    desc: "Y offset of the grid origin in pixels. Shifts where cell boundaries fall.",
+    desc: "For Grid mode: Y position the grid starts from.",
+  },
+  {
+    type: PROPERTY_TYPE.FLOAT,
+    id: "slotRange",
+    options: {
+      initialValue: 0,
+      minValue: 0,
+      interpolatable: false,
+    },
+    name: "Slot Range",
+    desc: "How close the object must be to a drop slot to go into it, in pixels. Also the range of the magnet. With 0 the object must be over the slot.",
+  },
+  {
+    type: PROPERTY_TYPE.FLOAT,
+    id: "magnetStrength",
+    options: {
+      initialValue: 0,
+      minValue: 0,
+      maxValue: 1,
+      interpolatable: false,
+    },
+    name: "Magnet Strength",
+    desc: "How strongly drop slots pull the object while dragging, from 0 (no pull) to 1 (strong). Needs a Slot Range.",
   },
   {
     // Kept LAST in the panel by project convention.
@@ -217,6 +275,6 @@ export const properties = [
       interpolatable: false,
     },
     name: "Enabled",
-    desc: "Whether the behaviour is active when the layout starts.",
+    desc: "Whether the object can be dragged when the layout starts.",
   },
 ];

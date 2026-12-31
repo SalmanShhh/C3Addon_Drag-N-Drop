@@ -1,3 +1,5 @@
+// Deprecated in 1.5.0.0: replaced by "Set follow mode to speed".
+// Hidden from the Add action dialog, but kept because live projects use it.
 export const config = {
   listName: "Set follow speed",
   displayText: "{my}: Set follow speed to {0}",
@@ -5,7 +7,7 @@ export const config = {
     "How fast the object catches up to the drag point, in pixels per second. 0 = instant snap.",
   isAsync: false,
   highlight: false,
-  isDeprecated: false,
+  isDeprecated: true,
   params: [
     {
       id: "speed",

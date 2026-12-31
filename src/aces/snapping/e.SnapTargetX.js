@@ -1,9 +1,10 @@
+// Deprecated in 1.5.0.0: replaced by "SlotX".
 export const config = {
   returnType: "number",
   description:
-    "X of the nearest snap target. While dragging it tracks the nearest target; after a snap it is the snapped position.",
+    "The X position of the nearest snap target while dragging, or of the one snapped to after a drop.",
   highlight: false,
-  isDeprecated: false,
+  isDeprecated: true,
   params: [],
 };
 

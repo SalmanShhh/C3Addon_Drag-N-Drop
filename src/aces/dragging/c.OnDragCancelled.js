@@ -1,8 +1,8 @@
 export const config = {
-  listName: "On drag cancelled",
-  displayText: "{my}: On drag cancelled",
+  listName: "On drag cancel",
+  displayText: "{my}: On drag cancel",
   description:
-    "Triggered when a drag ends via Drop (cancel) or a break-distance cancel. No throw is applied.",
+    "Triggered when a drag is cancelled instead of dropped. The object does not go into a slot and is not thrown.",
   isTrigger: true,
   isInvertible: false,
   params: [],

@@ -1,7 +1,7 @@
 export const config = {
   returnType: "number",
   description:
-    "UID of the object the drag point is glued to (set by Start drag at object), or -1 if the drag point is a free position.",
+    "The UID of the object being followed after Start drag following object, or -1 if there is none.",
   highlight: false,
   isDeprecated: false,
   params: [],

@@ -1,3 +1,5 @@
+// Deprecated in 1.5.0.0: replaced by "Set follow mode to spring".
+// Hidden from the Add action dialog, but kept because live projects use it.
 export const config = {
   listName: "Set spring",
   displayText: "{my}: Set spring stiffness {0} damping {1}",
@@ -5,7 +7,7 @@ export const config = {
     "Sets the spring-physics parameters. Stiffness controls pull strength (pixels/s^2 per pixel of displacement); damping controls oscillation bleed-off (1/s). Does not switch the follow mode — use Set follow mode to Spring Physics first.",
   isAsync: false,
   highlight: false,
-  isDeprecated: false,
+  isDeprecated: true,
   params: [
     {
       id: "stiffness",

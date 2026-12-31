@@ -5,21 +5,26 @@
     "behaviors": {
       "salmanshh_dragndrop": {
         "name": "Drag N Drop",
-        "description": "Event-driven drag & drop: you decide when a drag starts and stops, and the object follows a drag point you update each tick. A drop-in replacement for Construct 3's built-in Drag & Drop, driven through Start Drag / Drop / Set Drag Point actions so a controller, touch gesture, AI routine, or virtual cursor can all drive it. Optional solid push-out, axis lock, break distance, and automatic throw-velocity measurement.",
+        "description": "Drag objects with the mouse, touch, or anything else: a gamepad, a virtual cursor, or another object. Turn on Drag With: Mouse or Touch for instant dragging with no events, or use Start drag, Set drag point and Drop to control everything yourself. Includes smooth, spring and grid movement, collisions with solids, drop slots with a magnet, direction limits, break distance and throwing.",
         "help-url": "https://www.construct.net",
         "aceCategories": {
-          "dragging": "Dragging & Throw",
-          "movement": "Movement & Collision",
-          "snapping": "Snapping & Magnet"
+          "dragging": "Dragging & throwing",
+          "movement": "Movement",
+          "slots": "Drop slots",
+          "snapping": "Snapping"
         },
         "properties": {
-          "followSpeed": {
-            "name": "Follow Speed",
-            "desc": "Max speed in pixels per second the object catches up to the drag point. 0 = instant snap."
+          "dragWith": {
+            "name": "Drag With",
+            "desc": "Events: start and stop drags with actions. Mouse or Touch: the object can be dragged straight away, with no events needed.",
+            "items": {
+              "events": "Events",
+              "pointer": "Mouse or Touch"
+            }
           },
           "directions": {
             "name": "Directions",
-            "desc": "Constrains drag movement, 8Direction style: free, single-axis, or snapped to 4 / 8 directions.",
+            "desc": "The directions the object can be dragged in.",
             "items": {
               "free": "Free (360)",
               "up_down": "Up & Down",
@@ -28,13 +33,23 @@
               "eight_dir": "8 Directions"
             }
           },
+          "collisions": {
+            "name": "Collisions",
+            "desc": "What happens when the object is dragged into an object with the Solid behavior. None: it passes through. Slide: it slides along. Stop: it stops until dragged away. Push out: it can be dragged across, and is moved to the nearest clear spot.",
+            "items": {
+              "none": "None",
+              "slide": "Slide along solids",
+              "stop": "Stop at solids",
+              "push_out": "Push out of solids"
+            }
+          },
           "breakDistance": {
             "name": "Break Distance",
-            "desc": "Gap to the drag point that auto-ends the drag. 0 disables it."
+            "desc": "Drop the object automatically if it falls this far behind the drag point, in pixels. 0 turns this off."
           },
           "followMode": {
             "name": "Follow Mode",
-            "desc": "How the object moves toward the drag point: Instant (snap), Constant Speed (uses Follow Speed), or Spring Physics (uses Spring Stiffness and Damping).",
+            "desc": "How the object moves while dragged. Each mode uses the properties with the matching name below.",
             "items": {
               "instant": "Instant",
               "speed": "Constant Speed",
@@ -42,44 +57,56 @@
               "grid": "Grid"
             }
           },
+          "followSpeed": {
+            "name": "Follow Speed",
+            "desc": "For Constant Speed mode: how fast the object follows, in pixels per second. 0 follows instantly."
+          },
           "springStiffness": {
             "name": "Spring Stiffness",
-            "desc": "Spring acceleration coefficient (pixels/s^2 per pixel). 300 is a responsive, lively default. Only active when Follow Mode is Spring Physics."
+            "desc": "For Spring Physics mode: how strongly the spring pulls. Higher is faster and snappier. Try 100 to 600."
           },
           "springDamping": {
             "name": "Spring Damping",
-            "desc": "Velocity bleed-off per second that settles the bounce. 20 gives a gentle overshoot; ~2 * sqrt(stiffness) is critical damping (no overshoot). Only active when Follow Mode is Spring Physics."
+            "desc": "For Spring Physics mode: how quickly the bounce settles. Lower is bouncier. Try 5 to 40."
           },
           "gridWidth": {
             "name": "Grid Cell Width",
-            "desc": "Tile width in pixels for the Grid follow mode. 0 leaves the X axis unsnapped. Override at runtime with Set grid."
+            "desc": "For Grid mode: width of each cell, in pixels. 0 moves freely left and right."
           },
           "gridHeight": {
             "name": "Grid Cell Height",
-            "desc": "Tile height in pixels for the Grid follow mode. 0 leaves the Y axis unsnapped. Override at runtime with Set grid."
+            "desc": "For Grid mode: height of each cell, in pixels. 0 moves freely up and down."
           },
           "gridOriginX": {
             "name": "Grid Origin X",
-            "desc": "X offset of the grid origin in pixels. Shifts where cell boundaries fall."
+            "desc": "For Grid mode: X position the grid starts from."
           },
           "gridOriginY": {
             "name": "Grid Origin Y",
-            "desc": "Y offset of the grid origin in pixels. Shifts where cell boundaries fall."
+            "desc": "For Grid mode: Y position the grid starts from."
+          },
+          "slotRange": {
+            "name": "Slot Range",
+            "desc": "How close the object must be to a drop slot to go into it, in pixels. Also the range of the magnet. With 0 the object must be over the slot."
+          },
+          "magnetStrength": {
+            "name": "Magnet Strength",
+            "desc": "How strongly drop slots pull the object while dragging, from 0 (no pull) to 1 (strong). Needs a Slot Range."
           },
           "enabled": {
             "name": "Enabled",
-            "desc": "Whether the behaviour is active when the layout starts."
+            "desc": "Whether the object can be dragged when the layout starts."
           }
         },
         "actions": {
           "Drop": {
             "list-name": "Drop",
             "display-text": "{my}: Drop ({0})",
-            "description": "Ends the current drag. Release applies the measured throw; Cancel ends silently. Ignored if not dragging.",
+            "description": "Stop dragging the object. Ignored if it is not being dragged.",
             "params": {
               "how": {
-                "name": "How",
-                "desc": "Release fires On Dropped with the throw; Cancel fires On Drag Cancelled with no throw.",
+                "name": "Type",
+                "desc": "Release is a normal drop: the object can go into a slot or be thrown, and triggers On drop. Cancel does neither, and triggers On drag cancel.",
                 "items": {
                   "release": "Release",
                   "cancel": "Cancel"
@@ -90,71 +117,71 @@
           "SetDragPoint": {
             "list-name": "Set drag point",
             "display-text": "{my}: Set drag point to ({0}, {1})",
-            "description": "Updates the world-space point the object follows. Call every tick while dragging.",
+            "description": "Set the position the dragged object follows. Use this every tick while Is dragging is true. Not needed when Drag With is set to Mouse or Touch.",
             "params": {
               "x": {
                 "name": "X",
-                "desc": "World-space X of the drag point (e.g. cursor or touch X)."
+                "desc": "X position to follow, in layout co-ordinates. For example Mouse.X or Touch.X."
               },
               "y": {
                 "name": "Y",
-                "desc": "World-space Y of the drag point (e.g. cursor or touch Y)."
+                "desc": "Y position to follow, in layout co-ordinates. For example Mouse.Y or Touch.Y."
               }
             }
           },
           "SetDragPointToObject": {
             "list-name": "Set drag point to object",
             "display-text": "{my}: Set drag point to {0}",
-            "description": "Updates the world-space point the object follows to another object's position. Call every tick while dragging.",
+            "description": "Set the position the dragged object follows to another object's current position. To keep following an object, use Start drag following object instead.",
             "params": {
               "object": {
                 "name": "Object",
-                "desc": "The object whose current position becomes the drag point."
+                "desc": "The object to take the position from."
               }
             }
           },
           "SetEnabled": {
-            "list-name": "Set  enabled",
+            "list-name": "Set enabled",
             "display-text": "{my}: Set enabled {0}",
-            "description": "Enables or disables the behaviour. Disabling cancels any in-progress drag.",
+            "description": "Enable or disable the behavior. Disabling it also stops the current drag, without triggering On drop or On drag cancel.",
             "params": {
               "enabled": {
                 "name": "Enabled",
-                "desc": "Whether the behaviour is active."
+                "desc": "Whether the object can be dragged."
               }
             }
           },
           "SetThrowVelocity": {
             "list-name": "Set throw velocity",
             "display-text": "{my}: Set throw velocity to ({0}, {1})",
-            "description": "Overrides the measured throw before a release. Pass 0, 0 to suppress the throw entirely.",
+            "description": "Replace the measured throw speed for the current drag. Use it before Drop. Set both to 0 for no throw.",
             "params": {
               "velX": {
                 "name": "Velocity X",
-                "desc": "X component of the throw velocity to report on the next release."
+                "desc": "Horizontal throw speed, in pixels per second."
               },
               "velY": {
                 "name": "Velocity Y",
-                "desc": "Y component of the throw velocity to report on the next release."
+                "desc": "Vertical throw speed, in pixels per second."
               }
             }
           },
           "StartDrag": {
             "list-name": "Start drag",
-            "display-text": "{my}: Start drag at ({0}, {1}) using {2}",
-            "description": "Begins dragging this object toward a drag point. Ignored if already dragging.",
+            "display-text": "{my}: Start drag at ({0}, {1}) ({2})",
+            "description": "Start dragging the object. It follows the drag point until you use Drop. Ignored if it is already being dragged.",
             "params": {
               "dragPointX": {
                 "name": "Drag point X",
-                "desc": "World-space X of the point the object will follow."
+                "desc": "X position to follow, in layout co-ordinates. For example Mouse.X or Touch.X."
               },
               "dragPointY": {
                 "name": "Drag point Y",
-                "desc": "World-space Y of the point the object will follow."
+                "desc": "Y position to follow, in layout co-ordinates. For example Mouse.Y or Touch.Y."
               },
               "grabMode": {
                 "name": "Grab mode",
-                "desc": "Keep the object's offset from the drag point, or centre it on the point.",
+                "desc": "Keep offset holds the object where it was grabbed. Center on point moves its origin onto the drag point.",
                 "items": {
                   "keep_offset": "Keep offset",
                   "center_on_point": "Center on point"
@@ -163,17 +190,17 @@
             }
           },
           "StartDragAtObject": {
-            "list-name": "Start drag at object",
-            "display-text": "{my}: Start drag at {0} using {1}",
-            "description": "Begins dragging this object at the target's position and keeps the drag point glued to that object each tick, so it sticks to a moving target. Ignored if already dragging.",
+            "list-name": "Start drag following object",
+            "display-text": "{my}: Start drag following {0} ({1})",
+            "description": "Start dragging the object and keep following another object until you use Drop. There is no need to update the drag point yourself. Ignored if it is already being dragged.",
             "params": {
               "object": {
                 "name": "Object",
-                "desc": "The object to follow; the drag point sticks to its position each tick until dropped."
+                "desc": "The object to follow, such as a hand, claw or cursor Sprite."
               },
               "grabMode": {
                 "name": "Grab mode",
-                "desc": "Keep the object's offset from the drag point, or centre it on the point.",
+                "desc": "Keep offset holds the object where it was grabbed. Center on point moves its origin onto the drag point.",
                 "items": {
                   "keep_offset": "Keep offset",
                   "center_on_point": "Center on point"
@@ -181,18 +208,67 @@
               }
             }
           },
+          "FollowAtSpeed": {
+            "list-name": "Set follow mode to speed",
+            "display-text": "{my}: Set follow mode to speed ({0} pixels per second)",
+            "description": "Make the object follow the drag point at a steady speed. Use 0 to follow instantly.",
+            "params": {
+              "speed": {
+                "name": "Speed",
+                "desc": "Follow speed, in pixels per second. 0 follows instantly."
+              }
+            }
+          },
+          "FollowOnGrid": {
+            "list-name": "Set follow mode to grid",
+            "display-text": "{my}: Set follow mode to grid ({0} x {1}, origin {2}, {3})",
+            "description": "Make the object jump from cell to cell on a grid while it is dragged.",
+            "params": {
+              "cellWidth": {
+                "name": "Cell width",
+                "desc": "Width of each grid cell, in pixels. 0 moves freely left and right."
+              },
+              "cellHeight": {
+                "name": "Cell height",
+                "desc": "Height of each grid cell, in pixels. 0 moves freely up and down."
+              },
+              "originX": {
+                "name": "Origin X",
+                "desc": "X position the grid starts from, in layout co-ordinates."
+              },
+              "originY": {
+                "name": "Origin Y",
+                "desc": "Y position the grid starts from, in layout co-ordinates."
+              }
+            }
+          },
+          "FollowWithSpring": {
+            "list-name": "Set follow mode to spring",
+            "display-text": "{my}: Set follow mode to spring (stiffness {0}, damping {1})",
+            "description": "Make the object follow the drag point as if attached by a spring.",
+            "params": {
+              "stiffness": {
+                "name": "Stiffness",
+                "desc": "How strongly the spring pulls. Higher is faster and snappier. Try 100 to 600."
+              },
+              "damping": {
+                "name": "Damping",
+                "desc": "How quickly the bounce settles. Lower is bouncier. Try 5 to 40."
+              }
+            }
+          },
           "SetBreakDistance": {
             "list-name": "Set break distance",
             "display-text": "{my}: Set break distance to {0} ({1})",
-            "description": "If the gap to the drag point grows past the distance, the drag ends automatically. 0 disables this.",
+            "description": "End the drag automatically if the object falls too far behind the drag point. Set to 0 to turn off.",
             "params": {
               "distance": {
                 "name": "Distance",
-                "desc": "Maximum gap in pixels before the drag auto-ends. 0 disables."
+                "desc": "How far the object can fall behind, in pixels. 0 turns this off."
               },
               "action": {
-                "name": "Action",
-                "desc": "Drop applies the throw and fires On Dropped; Cancel ends silently.",
+                "name": "Then",
+                "desc": "Drop triggers On drop, and can put the object in a slot or throw it. Cancel triggers On drag cancel, and does neither.",
                 "items": {
                   "drop": "Drop",
                   "cancel": "Cancel"
@@ -200,14 +276,31 @@
               }
             }
           },
+          "SetCollisions": {
+            "list-name": "Set collisions",
+            "display-text": "{my}: Set collisions to {0}",
+            "description": "Choose what happens when the object is dragged into an object with the Solid behavior.",
+            "params": {
+              "mode": {
+                "name": "Collisions",
+                "desc": "None passes through solids. Slide glides along them. Stop stops until dragged away. Push out can be dragged across, and is moved to the nearest clear spot.",
+                "items": {
+                  "none": "None",
+                  "slide": "Slide along solids",
+                  "stop": "Stop at solids",
+                  "push_out": "Push out of solids"
+                }
+              }
+            }
+          },
           "SetDirections": {
             "list-name": "Set directions",
             "display-text": "{my}: Set directions to {0}",
-            "description": "Constrains drag movement, 8Direction style: free, a single axis, or snapped to 4 / 8 directions.",
+            "description": "Limit which directions the object can be dragged in.",
             "params": {
               "directions": {
                 "name": "Directions",
-                "desc": "How the dragged object's movement is constrained.",
+                "desc": "The directions the object can be dragged in.",
                 "items": {
                   "free": "Free (360)",
                   "up_down": "Up & Down",
@@ -284,36 +377,123 @@
               }
             }
           },
-          "AddSnapObject": {
-            "list-name": "Add snap object",
-            "display-text": "{my}: Add snap object {0}",
-            "description": "Registers an object as a snap and magnet target by its position. Use a For each loop to add many. Needs a snap radius to take effect.",
+          "AddDropSlot": {
+            "list-name": "Add drop slot",
+            "display-text": "{my}: Add drop slot {0} (image point {1}, max objects {2}, tags {3})",
+            "description": "Add an object, or an image point on it, that this object can be dropped into. Adding the same slot again only changes its settings.",
             "params": {
               "object": {
                 "name": "Object",
-                "desc": "The object instance whose position becomes a snap target."
+                "desc": "The object to use as a slot, such as a Sprite. It does not need this behavior. All picked instances are added."
+              },
+              "imagePoint": {
+                "name": "Image point",
+                "desc": "Leave empty (\"\") to use the middle of the object. Or the name or number of an image point, to give one object several slots."
+              },
+              "maxObjects": {
+                "name": "Max objects",
+                "desc": "How many objects the slot can hold at the same time. 0 for no limit."
+              },
+              "tags": {
+                "name": "Tags",
+                "desc": "Optional. Words to group slots, such as \"weapon\". Separate several tags with spaces."
+              }
+            }
+          },
+          "AddDropSlotAtPosition": {
+            "list-name": "Add drop slot at position",
+            "display-text": "{my}: Add drop slot at ({0}, {1}) (max objects {2}, tags {3})",
+            "description": "Add a position in the layout as a slot. This object's origin goes on the position.",
+            "params": {
+              "x": {
+                "name": "X",
+                "desc": "X position of the slot, in layout co-ordinates."
+              },
+              "y": {
+                "name": "Y",
+                "desc": "Y position of the slot, in layout co-ordinates."
+              },
+              "maxObjects": {
+                "name": "Max objects",
+                "desc": "How many objects the slot can hold at the same time. 0 for no limit."
+              },
+              "tags": {
+                "name": "Tags",
+                "desc": "Optional. Words to group slots, such as \"weapon\". Separate several tags with spaces."
+              }
+            }
+          },
+          "RemoveDropSlots": {
+            "list-name": "Remove drop slots",
+            "display-text": "{my}: Remove drop slots {0}",
+            "description": "Remove all slots with a tag, or every slot. The objects used as slots are not destroyed.",
+            "params": {
+              "tags": {
+                "name": "Tag",
+                "desc": "Only slots with this tag. Leave empty (\"\") for every slot."
+              }
+            }
+          },
+          "SetDropSlotsEnabled": {
+            "list-name": "Set drop slots enabled",
+            "display-text": "{my}: Set drop slots {0} enabled {1}",
+            "description": "Turn all slots with a tag on or off, for example to lock them. Nothing can be dropped into a disabled slot. An object that is already in it stays there.",
+            "params": {
+              "tags": {
+                "name": "Tag",
+                "desc": "Only slots with this tag. Leave empty (\"\") for every slot."
+              },
+              "enabled": {
+                "name": "Enabled",
+                "desc": "Whether objects can be dropped into the slots."
+              }
+            }
+          },
+          "SetSlotRange": {
+            "list-name": "Set slot range",
+            "display-text": "{my}: Set slot range to {0} (magnet strength {1})",
+            "description": "Choose how close the object must be to go into a drop slot, and how strongly slots pull it while dragging.",
+            "params": {
+              "range": {
+                "name": "Range",
+                "desc": "Distance to the slot, in pixels. Also the range of the magnet. With 0 the object must be over the slot."
+              },
+              "strength": {
+                "name": "Magnet strength",
+                "desc": "How strongly slots in range pull the object while dragging, from 0 (no pull) to 1 (strong)."
+              }
+            }
+          },
+          "AddSnapObject": {
+            "list-name": "Add snap object",
+            "display-text": "{my}: Add snap object {0}",
+            "description": "Add an object to snap to. All picked instances are added. Also set a snap radius, or use the Overlap snap mode, to turn snapping on.",
+            "params": {
+              "object": {
+                "name": "Object",
+                "desc": "The object to snap to, such as a slot or tile Sprite."
               }
             }
           },
           "AddSnapPosition": {
             "list-name": "Add snap position",
             "display-text": "{my}: Add snap position ({0}, {1})",
-            "description": "Registers a world-space position as a snap and magnet target. Needs a snap radius to take effect.",
+            "description": "Add a position to snap to. Also set a snap radius, or use the Overlap snap mode, to turn snapping on.",
             "params": {
               "x": {
                 "name": "X",
-                "desc": "World-space X of the snap target."
+                "desc": "X position to snap to, in layout co-ordinates."
               },
               "y": {
                 "name": "Y",
-                "desc": "World-space Y of the snap target."
+                "desc": "Y position to snap to, in layout co-ordinates."
               }
             }
           },
           "ClearSnapTargets": {
             "list-name": "Clear snap targets",
             "display-text": "{my}: Clear snap targets",
-            "description": "Removes all registered snap positions and snap objects.",
+            "description": "Remove every snap object and snap position.",
             "params": {}
           },
           "SetMagnetStrength": {
@@ -364,104 +544,168 @@
           "IsEnabled": {
             "list-name": "Is enabled",
             "display-text": "{my}: Is enabled",
-            "description": "True if the behaviour is active.",
+            "description": "True if the behavior is enabled.",
             "params": {}
           },
           "OnDragCancelled": {
-            "list-name": "On drag cancelled",
-            "display-text": "{my}: On drag cancelled",
-            "description": "Triggered when a drag ends via Drop (cancel) or a break-distance cancel. No throw is applied.",
+            "list-name": "On drag cancel",
+            "display-text": "{my}: On drag cancel",
+            "description": "Triggered when a drag is cancelled instead of dropped. The object does not go into a slot and is not thrown.",
             "params": {}
           },
           "OnDragStarted": {
-            "list-name": "On drag started",
-            "display-text": "{my}: On drag started",
-            "description": "Triggered when Start Drag succeeds.",
+            "list-name": "On drag start",
+            "display-text": "{my}: On drag start",
+            "description": "Triggered when the object starts being dragged.",
             "params": {}
           },
           "OnDropped": {
-            "list-name": "On dropped",
-            "display-text": "{my}: On dropped",
-            "description": "Triggered when a drag ends via Drop (release) or a break-distance drop. The throw is available.",
+            "list-name": "On drop",
+            "display-text": "{my}: On drop",
+            "description": "Triggered when the object is dropped normally. Use the Throw expressions here to throw the object.",
             "params": {}
+          },
+          "OnHitSolid": {
+            "list-name": "On hit solid",
+            "display-text": "{my}: On hit solid",
+            "description": "Triggered when the object is dragged into a solid. Needs Collisions to be on.",
+            "params": {}
+          },
+          "IsInSlot": {
+            "list-name": "Is in slot",
+            "display-text": "{my}: Is in slot {0}",
+            "description": "True while the object is in a drop slot. False while it is being dragged.",
+            "params": {
+              "tags": {
+                "name": "Tag",
+                "desc": "Only slots with this tag. Leave empty (\"\") for every slot."
+              }
+            }
+          },
+          "IsOverSlot": {
+            "list-name": "Is over slot",
+            "display-text": "{my}: Is over slot {0}",
+            "description": "True while the object is being dragged and would go into a drop slot if you let go now. Use it to highlight the slot.",
+            "params": {
+              "tags": {
+                "name": "Tag",
+                "desc": "Only slots with this tag. Leave empty (\"\") for every slot."
+              }
+            }
+          },
+          "OnDroppedInSlot": {
+            "list-name": "On drop in slot",
+            "display-text": "{my}: On drop in slot {0}",
+            "description": "Triggered after On drop when the object went into a drop slot. Choose a tag to only react to some slots.",
+            "params": {
+              "tags": {
+                "name": "Tag",
+                "desc": "Only slots with this tag. Leave empty (\"\") for every slot."
+              }
+            }
           },
           "IsSnapping": {
             "list-name": "Is snapping",
             "display-text": "{my}: Is snapping",
-            "description": "True while the dragged object is within snap radius of a target (so a drop would snap to it).",
+            "description": "True while the object is being dragged and would snap if dropped now.",
             "params": {}
           },
           "OnSnapped": {
-            "list-name": "On snapped",
-            "display-text": "{my}: On snapped",
-            "description": "Triggered after a release that lands within snap radius of a target. Fires alongside On Dropped. Read SnapTargetX, SnapTargetY, and SnappedObjectUID.",
+            "list-name": "On snap",
+            "display-text": "{my}: On snap",
+            "description": "Triggered after On drop when the object snapped to something. Use SnappedObjectUID to find out what.",
             "params": {}
           }
         },
         "expressions": {
           "DragPointObjectUID": {
             "translated-name": "DragPointObjectUID",
-            "description": "UID of the object the drag point is glued to (set by Start drag at object), or -1 if the drag point is a free position.",
+            "description": "The UID of the object being followed after Start drag following object, or -1 if there is none.",
             "params": {}
           },
           "DragPointX": {
             "translated-name": "DragPointX",
-            "description": "Current world-space X of the drag point.",
+            "description": "The X position the dragged object is following, in layout co-ordinates.",
             "params": {}
           },
           "DragPointY": {
             "translated-name": "DragPointY",
-            "description": "Current world-space Y of the drag point.",
+            "description": "The Y position the dragged object is following, in layout co-ordinates.",
             "params": {}
           },
           "DropReason": {
             "translated-name": "DropReason",
-            "description": "Why the drag ended: \"manual\" for a Drop action, \"broke_distance\" for a break-distance end.",
+            "description": "Why the last drag ended: \"manual\" if it was dropped or cancelled, or \"broke_distance\" if it went past the break distance.",
             "params": {}
           },
           "ThrowSpeed": {
             "translated-name": "ThrowSpeed",
-            "description": "Magnitude of the throw velocity. Use inside On Dropped.",
+            "description": "The overall throw speed, in pixels per second. Use in On drop.",
             "params": {}
           },
           "ThrowVelocityX": {
             "translated-name": "ThrowVelocityX",
-            "description": "X component of the measured throw velocity. Use inside On Dropped.",
+            "description": "The horizontal throw speed, in pixels per second. Use in On drop.",
             "params": {}
           },
           "ThrowVelocityY": {
             "translated-name": "ThrowVelocityY",
-            "description": "Y component of the measured throw velocity. Use inside On Dropped.",
+            "description": "The vertical throw speed, in pixels per second. Use in On drop.",
             "params": {}
           },
           "DistanceFromPoint": {
             "translated-name": "DistanceFromPoint",
-            "description": "Current gap in pixels between the object and the drag point. Grows while blocked by a solid.",
+            "description": "The distance between the object and the drag point, in pixels. Compared with the break distance.",
             "params": {}
           },
           "SpringVelocityX": {
             "translated-name": "SpringVelocityX",
-            "description": "X component of the object's current spring velocity in pixels per second. Valid while Follow Mode is Spring Physics.",
+            "description": "The object's horizontal speed in Spring follow mode, in pixels per second.",
             "params": {}
           },
           "SpringVelocityY": {
             "translated-name": "SpringVelocityY",
-            "description": "Y component of the object's current spring velocity in pixels per second. Valid while Follow Mode is Spring Physics.",
+            "description": "The object's vertical speed in Spring follow mode, in pixels per second.",
+            "params": {}
+          },
+          "SlotCount": {
+            "translated-name": "SlotCount",
+            "description": "How many objects are in the drop slot the object is in, with the object itself. While dragging, how many are in the slot it would go into. 0 if there is none.",
+            "params": {}
+          },
+          "SlotTags": {
+            "translated-name": "SlotTags",
+            "description": "The tags of the drop slot the object is in, separated by spaces. While dragging, the slot it would go into if dropped now. Empty if there is none.",
+            "params": {}
+          },
+          "SlotUID": {
+            "translated-name": "SlotUID",
+            "description": "The UID of the object whose drop slot the object is in. While dragging, the slot it would go into if dropped now. -1 if there is none, or if the slot is a position.",
+            "params": {}
+          },
+          "SlotX": {
+            "translated-name": "SlotX",
+            "description": "The X position of the drop slot the object is in. While dragging, the slot it would go into if dropped now. 0 if there is none.",
+            "params": {}
+          },
+          "SlotY": {
+            "translated-name": "SlotY",
+            "description": "The Y position of the drop slot the object is in. While dragging, the slot it would go into if dropped now. 0 if there is none.",
             "params": {}
           },
           "SnappedObjectUID": {
             "translated-name": "SnappedObjectUID",
-            "description": "UID of the object snapped to on the last drop, or -1 if the snap was a position or no snap occurred.",
+            "description": "The UID of the object snapped to on the last drop, or -1 if it did not snap to an object.",
             "params": {}
           },
           "SnapTargetX": {
             "translated-name": "SnapTargetX",
-            "description": "X of the nearest snap target. While dragging it tracks the nearest target; after a snap it is the snapped position.",
+            "description": "The X position of the nearest snap target while dragging, or of the one snapped to after a drop.",
             "params": {}
           },
           "SnapTargetY": {
             "translated-name": "SnapTargetY",
-            "description": "Y of the nearest snap target. While dragging it tracks the nearest target; after a snap it is the snapped position.",
+            "description": "The Y position of the nearest snap target while dragging, or of the one snapped to after a drop.",
             "params": {}
           }
         }

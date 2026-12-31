@@ -1,3 +1,5 @@
+// Deprecated in 1.5.0.0: replaced by "Add drop slot".
+// Hidden from the Add action dialog, but kept because live projects use it.
 export const config = {
   listName: "Set snap mode",
   displayText: "{my}: Set snap mode to {0}",
@@ -5,7 +7,7 @@ export const config = {
     "How snapping detects a target: Radius (object within snap radius) or Overlap (the drag position collides with a target object, or the dragged object overlaps it).",
   isAsync: false,
   highlight: false,
-  isDeprecated: false,
+  isDeprecated: true,
   params: [
     {
       id: "mode",

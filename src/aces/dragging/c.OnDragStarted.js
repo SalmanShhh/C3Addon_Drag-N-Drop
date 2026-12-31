@@ -1,7 +1,8 @@
 export const config = {
-  listName: "On drag started",
-  displayText: "{my}: On drag started",
-  description: "Triggered when Start Drag succeeds.",
+  listName: "On drag start",
+  displayText: "{my}: On drag start",
+  description:
+    "Triggered when the object starts being dragged.",
   isTrigger: true,
   isInvertible: false,
   params: [],

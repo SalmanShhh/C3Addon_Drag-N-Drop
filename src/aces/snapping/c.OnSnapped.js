@@ -1,10 +1,12 @@
+// Deprecated in 1.5.0.0: replaced by "On drop in slot".
 export const config = {
-  listName: "On snapped",
-  displayText: "{my}: On snapped",
+  listName: "On snap",
+  displayText: "{my}: On snap",
   description:
-    "Triggered after a release that lands within snap radius of a target. Fires alongside On Dropped. Read SnapTargetX, SnapTargetY, and SnappedObjectUID.",
+    "Triggered after On drop when the object snapped to something. Use SnappedObjectUID to find out what.",
   isTrigger: true,
   isInvertible: false,
+  isDeprecated: true,
   params: [],
 };
 

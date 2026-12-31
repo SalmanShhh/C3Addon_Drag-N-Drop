@@ -1,7 +1,7 @@
 export const config = {
   returnType: "number",
   description:
-    "X component of the object's current spring velocity in pixels per second. Valid while Follow Mode is Spring Physics.",
+    "The object's horizontal speed in Spring follow mode, in pixels per second.",
   highlight: false,
   isDeprecated: false,
   params: [],

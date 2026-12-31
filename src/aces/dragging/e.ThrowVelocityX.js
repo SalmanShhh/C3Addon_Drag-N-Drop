@@ -1,6 +1,7 @@
 export const config = {
   returnType: "number",
-  description: "X component of the measured throw velocity. Use inside On Dropped.",
+  description:
+    "The horizontal throw speed, in pixels per second. Use in On drop.",
   highlight: false,
   isDeprecated: false,
   params: [],

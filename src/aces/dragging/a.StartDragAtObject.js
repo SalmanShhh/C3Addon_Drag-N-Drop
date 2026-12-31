@@ -1,8 +1,8 @@
 export const config = {
-  listName: "Start drag at object",
-  displayText: "{my}: Start drag at {0} using {1}",
+  listName: "Start drag following object",
+  displayText: "{my}: Start drag following {0} ({1})",
   description:
-    "Begins dragging this object at the target's position and keeps the drag point glued to that object each tick, so it sticks to a moving target. Ignored if already dragging.",
+    "Start dragging the object and keep following another object until you use Drop. There is no need to update the drag point yourself. Ignored if it is already being dragged.",
   isAsync: false,
   highlight: false,
   isDeprecated: false,
@@ -10,13 +10,13 @@ export const config = {
     {
       id: "object",
       name: "Object",
-      desc: "The object to follow; the drag point sticks to its position each tick until dropped.",
+      desc: "The object to follow, such as a hand, claw or cursor Sprite.",
       type: "object",
     },
     {
       id: "grabMode",
       name: "Grab mode",
-      desc: "Keep the object's offset from the drag point, or centre it on the point.",
+      desc: "Keep offset holds the object where it was grabbed. Center on point moves its origin onto the drag point.",
       type: "combo",
       initialValue: "keep_offset",
       items: [{ keep_offset: "Keep offset" }, { center_on_point: "Center on point" }],

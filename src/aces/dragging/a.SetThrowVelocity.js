@@ -2,7 +2,7 @@ export const config = {
   listName: "Set throw velocity",
   displayText: "{my}: Set throw velocity to ({0}, {1})",
   description:
-    "Overrides the measured throw before a release. Pass 0, 0 to suppress the throw entirely.",
+    "Replace the measured throw speed for the current drag. Use it before Drop. Set both to 0 for no throw.",
   isAsync: false,
   highlight: false,
   isDeprecated: false,
@@ -10,14 +10,14 @@ export const config = {
     {
       id: "velX",
       name: "Velocity X",
-      desc: "X component of the throw velocity to report on the next release.",
+      desc: "Horizontal throw speed, in pixels per second.",
       type: "number",
       initialValue: "0",
     },
     {
       id: "velY",
       name: "Velocity Y",
-      desc: "Y component of the throw velocity to report on the next release.",
+      desc: "Vertical throw speed, in pixels per second.",
       type: "number",
       initialValue: "0",
     },

@@ -1,3 +1,5 @@
+// Deprecated in 1.5.0.0: replaced by "Set follow mode to speed, spring or grid".
+// Hidden from the Add action dialog, but kept because live projects use it.
 export const config = {
   listName: "Set follow mode",
   displayText: "{my}: Set follow mode to {0}",
@@ -5,7 +7,7 @@ export const config = {
     "Switches how the object moves toward the drag point: Instant (snap each tick), Constant Speed (uses Follow Speed), Spring Physics (uses Spring Stiffness and Damping), or Grid (snaps to a tile grid set by the Set grid action).",
   isAsync: false,
   highlight: false,
-  isDeprecated: false,
+  isDeprecated: true,
   params: [
     {
       id: "mode",

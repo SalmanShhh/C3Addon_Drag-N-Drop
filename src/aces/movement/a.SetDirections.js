@@ -2,7 +2,7 @@ export const config = {
   listName: "Set directions",
   displayText: "{my}: Set directions to {0}",
   description:
-    "Constrains drag movement, 8Direction style: free, a single axis, or snapped to 4 / 8 directions.",
+    "Limit which directions the object can be dragged in.",
   isAsync: false,
   highlight: false,
   isDeprecated: false,
@@ -10,7 +10,7 @@ export const config = {
     {
       id: "directions",
       name: "Directions",
-      desc: "How the dragged object's movement is constrained.",
+      desc: "The directions the object can be dragged in.",
       type: "combo",
       initialValue: "free",
       items: [

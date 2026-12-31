@@ -1,7 +1,8 @@
 export const config = {
   listName: "Is enabled",
   displayText: "{my}: Is enabled",
-  description: "True if the behaviour is active.",
+  description:
+    "True if the behavior is enabled.",
   isTrigger: false,
   isInvertible: true,
   params: [],
