@@ -1,27 +1,14 @@
 <img src="./src/icon.svg" width="100" /><br>
 # Drag N Drop
 <i>Drag objects with the mouse, touch, or anything else: a gamepad, a virtual cursor, or another object. Turn on Drag With: Mouse or Touch for instant dragging with no events, or use Start drag, Set drag point and Drop to control everything yourself. Includes smooth, spring and grid movement, collisions with solids, drop slots with a magnet, direction limits, break distance and throwing.</i> <br>
-### Version 1.5.0.0
+### Version 1.5.0.1
 
-[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_Drag-N-Drop/releases/download/salmanshh_dragndrop-1.5.0.0.c3addon/salmanshh_dragndrop-1.5.0.0.c3addon)
+[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_Drag-N-Drop/releases/download/salmanshh_dragndrop-1.5.0.1.c3addon/salmanshh_dragndrop-1.5.0.1.c3addon)
 <br>
 <sub> [See all releases](https://github.com/SalmanShhh/C3Addon_Drag-N-Drop/releases) </sub> <br>
 
-#### What's New in 1.5.0.0
-- **Added:** - Collisions property and Set collisions action: a dragged object can slide along, stop at, or be pushed out of objects with the Solid behavior, with no second behavior needed. The default is None, so existing projects are unchanged.
-- **Added:** - On hit solid trigger.
-- **Added:** - Drop slots: turn any object, an image point on an object, or a position into a slot that dragged objects can be dropped into. The slot does not need the behavior. Choose how many objects a slot holds, use tags to change many slots at once, and turn on the magnet to pull objects in. Actions: Add drop slot, Add drop slot at position, Set slot range, Set drop slots enabled and Remove drop slots. Conditions: On drop in slot, Is in slot and Is over slot. Expressions: SlotCount, SlotTags, SlotUID, SlotX and SlotY.
-- **Added:** - Drag With property: choose Mouse or Touch to make an object draggable with no events at all, including multi-touch. The default is Events, so existing projects are unchanged.
-- **Added:** - Slot Range and Magnet Strength properties.
-- **Added:** - Set follow mode to speed, Set follow mode to spring and Set follow mode to grid: each one switches the mode and its settings in a single action.
-- **Added:** - Drag N Drop Examples.c3p: one layout per feature, plus a pull back and release band.
-- **Added:** - Inventory Puzzle Example.c3p: pack items of different sizes into a grid case, turning them to fit.
-- **Changed:** - Actions, conditions, expressions and properties are reworded in plain Construct terms, matching the built-in Drag & Drop behavior (On drag start, On drop).
-- **Changed:** - Properties are grouped in the order you use them.
-- **Changed:** - Set follow mode, Set follow speed, Set spring and Set grid are deprecated in favour of the combined actions. Set drag point to object is deprecated too: use Set drag point with Object.X and Object.Y.
-- **Changed:** - The snapping actions, conditions and expressions are deprecated, because drop slots now do the same and more.
-- **Changed:** - Everything deprecated is hidden when you add new events but still works in existing projects.
-- **Fixed:** - Start drag following object, Set drag point to object and Add snap object now use the picked instances instead of ignoring conditions.
+#### What's New in 1.5.0.1
+- **Fixed:** removed the old outdated example
 
 <sub>[View full changelog](#changelog)</sub>
 
@@ -55,7 +42,6 @@ npm run dev
 ## Examples Files
 | Images | Description | Download |
 | --- | --- | --- |
-| <img src="./examples/Drag Example.png" width="100" /> | Drag Example | [<img src="https://placehold.co/120x30/4493f8/FFF?text=Download&font=montserrat" width="120"/>](https://github.com/SalmanShhh/C3Addon_Drag-N-Drop/raw/refs/heads/main/examples/Drag%20Example.c3p) |
 | <img src="./examples/Drag N Drop Examples 01 No events.png" width="100" /><img src="./examples/Drag N Drop Examples 02 Using events.png" width="100" /><img src="./examples/Drag N Drop Examples 03 Follow modes.png" width="100" /><img src="./examples/Drag N Drop Examples 04 Directions.png" width="100" /><img src="./examples/Drag N Drop Examples 05 Collisions.png" width="100" /><img src="./examples/Drag N Drop Examples 06 Drop slots.png" width="100" /><img src="./examples/Drag N Drop Examples 07 Magnet.png" width="100" /><img src="./examples/Drag N Drop Examples 08 Slot types and tags.png" width="100" /><img src="./examples/Drag N Drop Examples 09 Throwing.png" width="100" /><img src="./examples/Drag N Drop Examples 10 Drag and release.png" width="100" /><img src="./examples/Drag N Drop Examples 11 Break distance.png" width="100" /><img src="./examples/Drag N Drop Examples 12 Follow an object.png" width="100" /> | Drag N Drop Examples | [<img src="https://placehold.co/120x30/4493f8/FFF?text=Download&font=montserrat" width="120"/>](https://github.com/SalmanShhh/C3Addon_Drag-N-Drop/raw/refs/heads/main/examples/Drag%20N%20Drop%20Examples.c3p) |
 | <img src="./examples/Inventory Puzzle Example 1.png" width="100" /><img src="./examples/Inventory Puzzle Example 2.png" width="100" /> | Inventory Puzzle Example | [<img src="https://placehold.co/120x30/4493f8/FFF?text=Download&font=montserrat" width="120"/>](https://github.com/SalmanShhh/C3Addon_Drag-N-Drop/raw/refs/heads/main/examples/Inventory%20Puzzle%20Example.c3p) |
 
@@ -157,6 +143,9 @@ npm run dev
 
 ---
 ## Changelog
+
+**1.5.0.1**
+- **Fixed:** removed the old outdated example
 
 **1.5.0.0**
 - **Added:** - Collisions property and Set collisions action: a dragged object can slide along, stop at, or be pushed out of objects with the Solid behavior, with no second behavior needed. The default is None, so existing projects are unchanged.
